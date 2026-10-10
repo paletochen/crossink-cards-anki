@@ -35,7 +35,7 @@ Designed and tuned specifically for the **Xteink X3** (and compatible with X4, X
   - **Down Button:** Hard (2)
   - **Center / Confirm Button:** Good (3)
   - **Page Forward / Extra Button:** Easy (4)
-- **Companion Anki Sync Bridge (Docker):** Runs on your home server or NAS behind HTTPS (e.g. `https://anki.torete.tech`). Powered by the official desktop Python `anki` engine.
+- **Companion Anki Sync Bridge (Docker):** Runs on your home server or NAS behind HTTPS (e.g. `https://anki.example.com`). Powered by the official desktop Python `anki` engine.
 - **Two-Way AnkiWeb Cloud Sync:** Keeps AnkiWeb, desktop Anki, and AnkiDroid in complete lock-step. When AnkiWeb requires a full sync, the bridge treats AnkiWeb as the definitive Source of Truth (SOT) and synchronizes your collection automatically.
 - **XFD Smart Sanitization:** Automatically strips audio tags (`[sound:...]`), base64 blobs, and heavy HTML/CSS tables from popular decks (such as *Easy German*), transforming cards into clean, readable text that never crashes low-memory microcontrollers.
 - **Micro-Memory NDJSON Streaming:** The X3 pulls cards incrementally over wolfSSL TLS 1.3 into `/anki/cards.ndjson` on the SD card. The ESP32-C3 indexes file offsets in memory without buffering full decks in RAM, safely maintaining $\ge 35\text{KB}$ free heap.
