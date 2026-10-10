@@ -17,7 +17,6 @@
 #include "CrossPointSettings.h"
 #include "DeviceCapabilities.h"
 #include "KOReaderCredentialStore.h"
-#include "anki/AnkiStore.h"
 #include "QuickActions.h"
 #include "activities/settings/SettingsActivity.h"
 #include "components/UITheme.h"
@@ -610,9 +609,6 @@ inline SettingInfo buildSideButtonActionSetting(const StrId nameId, uint8_t Cros
 // returns an owned copy and can add SD-card font and dictionary options.
 // Four edge gesture entries are compiled only for touch devices.
 inline constexpr size_t BASE_SETTINGS_CAPACITY = 104 + (CROSSINK_APP_CAP_TOUCH ? 4 : 0) + 14;
-
-// Four edge gesture entries are compiled only for touch devices.
-inline constexpr size_t BASE_SETTINGS_CAPACITY = 104 + (CROSSINK_APP_CAP_TOUCH ? 4 : 0) + 14 + 8;
 
 const std::vector<SettingInfo>& getBaseSettingsList();
 

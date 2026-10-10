@@ -1,5 +1,4 @@
 #include "SettingsList.h"
-#include "anki/AnkiStore.h"
 
 const std::vector<SettingInfo>& getBaseSettingsList() {
   static const std::vector<SettingInfo> baseList = [] {
@@ -449,81 +448,6 @@ const std::vector<SettingInfo>& getBaseSettingsList() {
                             StrId::STR_LOCK_SCREENS));
     add(SettingInfo::Toggle(StrId::STR_SD_CARD_LOGGING, &CrossPointSettings::sdCardLogging, "sdCardLogging",
                             StrId::STR_CAT_SYSTEM));
-
-    // --- Anki Settings (web-accessible, uses AnkiStore) ---
-    add(SettingInfo::DynamicString(
-        StrId::STR_ANKI_SERVER_URL, [] { return AnkiStore::getInstance().getServerUrl(); },
-        [](const std::string& v) {
-          AnkiStore::getInstance().setServerUrl(v);
-          std::string err;
-          AnkiStore::getInstance().saveConfig(err);
-        },
-        "ankiServerUrl", StrId::STR_ANKI));
-    add(SettingInfo::DynamicString(
-        StrId::STR_ANKI_API_TOKEN, [] { return AnkiStore::getInstance().getApiToken(); },
-        [](const std::string& v) {
-          AnkiStore::getInstance().setApiToken(v);
-          std::string err;
-          AnkiStore::getInstance().saveConfig(err);
-        },
-        "ankiApiToken", StrId::STR_ANKI));
-    add(SettingInfo::DynamicEnum(
-        StrId::STR_ANKI_HANDEDNESS, {StrId::STR_ANKI_RIGHT_HANDED, StrId::STR_ANKI_LEFT_HANDED},
-        [] { return static_cast<uint8_t>(AnkiStore::getInstance().getHandedness()); },
-        [](uint8_t v) {
-          AnkiStore::getInstance().setHandedness(static_cast<AnkiHandedness>(v));
-          std::string err;
-          AnkiStore::getInstance().saveConfig(err);
-        },
-        "ankiHandedness", StrId::STR_ANKI));
-    add(SettingInfo::DynamicEnum(
-        StrId::STR_ANKI_CARD_FONT,
-        {StrId::STR_ANKI_FONT_DEFAULT, StrId::STR_ANKI_FONT_BITTER, StrId::STR_ANKI_FONT_LEXEND,
-         StrId::STR_ANKI_FONT_LITERATA},
-        [] { return static_cast<uint8_t>(AnkiStore::getInstance().getCardFont()); },
-        [](uint8_t v) {
-          AnkiStore::getInstance().setCardFont(static_cast<AnkiCardFont>(v));
-          std::string err;
-          AnkiStore::getInstance().saveConfig(err);
-        },
-        "ankiCardFont", StrId::STR_ANKI));
-    add(SettingInfo::DynamicEnum(
-        StrId::STR_ANKI_FONT_SCALE,
-        {StrId::STR_ANKI_SCALE_SMALL, StrId::STR_ANKI_SCALE_NORMAL, StrId::STR_ANKI_SCALE_LARGE,
-         StrId::STR_ANKI_SCALE_HUGE},
-        [] { return static_cast<uint8_t>(AnkiStore::getInstance().getFontScale()); },
-        [](uint8_t v) {
-          AnkiStore::getInstance().setFontScale(static_cast<AnkiFontScale>(v));
-          std::string err;
-          AnkiStore::getInstance().saveConfig(err);
-        },
-        "ankiFontScale", StrId::STR_ANKI));
-    add(SettingInfo::DynamicEnum(
-        StrId::STR_ANKI_ORIENTATION,
-        {StrId::STR_PORTRAIT, StrId::STR_LANDSCAPE_CW, StrId::STR_LANDSCAPE_CCW, StrId::STR_ORIENTATION_INVERTED},
-        [] { return static_cast<uint8_t>(AnkiStore::getInstance().getOrientation()); },
-        [](uint8_t v) {
-          AnkiStore::getInstance().setOrientation(static_cast<AnkiOrientation>(v));
-          std::string err;
-          AnkiStore::getInstance().saveConfig(err);
-        },
-        "ankiOrientation", StrId::STR_ANKI));
-    add(SettingInfo::DynamicValue(
-        StrId::STR_ANKI_MAX_PER_DECK, [] { return AnkiStore::getInstance().getMaxPerDeck(); },
-        [](uint16_t v) {
-          AnkiStore::getInstance().setMaxPerDeck(v);
-          std::string err;
-          AnkiStore::getInstance().saveConfig(err);
-        },
-        {5, 200, 5}, "ankiMaxPerDeck", StrId::STR_ANKI));
-    add(SettingInfo::DynamicValue(
-        StrId::STR_ANKI_MAX_TOTAL, [] { return AnkiStore::getInstance().getMaxTotal(); },
-        [](uint16_t v) {
-          AnkiStore::getInstance().setMaxTotal(v);
-          std::string err;
-          AnkiStore::getInstance().saveConfig(err);
-        },
-        {10, 500, 10}, "ankiMaxTotal", StrId::STR_ANKI));
 
     if (!gpio.deviceIsX3()) {
       auto sleepScreenIt =
