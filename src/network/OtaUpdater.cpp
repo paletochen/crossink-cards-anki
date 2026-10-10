@@ -25,9 +25,6 @@ OtaUpdater::OtaUpdaterError OtaUpdater::installUpdate(ProgressCallback, void*, s
 #include "mbedtls/sha256.h"
 #include "network/HttpDownloader.h"
 #include "network/WifiPowerSaveGuard.h"
-#if defined(FREEINK_NET_WOLFSSL)
-#include <SecureHttpClient.h>
-#endif
 
 namespace {
 #ifndef CROSSINK_OTA_RELEASE_URL
@@ -166,7 +163,6 @@ bool isMatchingFirmwareAssetName(const char* assetName) {
   if (!endsWith(assetName, binSuffix)) return false;
   if (strcmp(assetName, firmwareAssetName) == 0) return true;
   if (strcmp(assetName, "firmware.bin") == 0) return true;
-  if (startsWith(assetName, "crossink-cards-anki")) return true;
   if (startsWith(assetName, "crossink-cards")) return true;
   if (startsWith(assetName, firmwareAssetStem) && assetName[strlen(firmwareAssetStem)] == '-') return true;
   return false;
@@ -291,98 +287,54 @@ OtaUpdater::OtaUpdaterError OtaUpdater::checkForUpdate() {
   esp_err_t esp_err;
   ReleaseJsonParser releaseParser(isMatchingFirmwareAssetName);
 
+  esp_http_client_config_t client_config = {
+      .url = latestReleaseUrl,
+      .event_handler = release_manifest_event_handler,
+      // 4096 holds the API response headers; the 32KB body streams through the
+      // parser in chunks so RX needn't be larger. TX only carries our GET.
+      // Both free before installUpdate, so smaller leaves it less fragmentation.
+      .buffer_size = 4096,
+      .buffer_size_tx = 1024,
+      .user_data = &releaseParser,
+      .crt_bundle_attach = esp_crt_bundle_attach,
+      .keep_alive_enable = true,
+  };
+
   totalBytesReceived = 0;
-  lastErrorDetail.clear();
-  LOG_INF("OTA", "Checking for update (current: %s) from %s", CROSSINK_VERSION, latestReleaseUrl);
+  LOG_DBG("OTA", "Checking for update (current: %s)", AppVersion::version());
 
-  esp_http_client_config_t client_config = {};
-  client_config.url = latestReleaseUrl;
-  client_config.event_handler = release_manifest_event_handler;
-  client_config.buffer_size = 4096;
-  client_config.buffer_size_tx = 1024;
-  client_config.timeout_ms = 30000;
-  client_config.user_data = &releaseParser;
-  client_config.crt_bundle_attach = esp_crt_bundle_attach;
-  client_config.max_redirection_count = 5;
-  client_config.keep_alive_enable = false;
-
-  bool manifestFetched = false;
   esp_http_client_handle_t client_handle = esp_http_client_init(&client_config);
-  if (client_handle) {
-    esp_err = esp_http_client_set_header(client_handle, "User-Agent", "CrossInk-ESP32-" CROSSINK_VERSION);
-    if (esp_err == ESP_OK) {
-      esp_err = esp_http_client_set_header(client_handle, "Accept", "application/vnd.github.v3+json");
-    }
-    if (esp_err == ESP_OK) {
-      esp_err = esp_http_client_perform(client_handle);
-      const int statusCode = esp_http_client_get_status_code(client_handle);
-      const int64_t contentLength = esp_http_client_get_content_length(client_handle);
-      LOG_INF("OTA", "HTTP perform completed: err=%s, status=%d, content_length=%lld, rx=%zu",
-              esp_err_to_name(esp_err), statusCode, contentLength, totalBytesReceived);
+  if (!client_handle) {
+    LOG_ERR("OTA", "HTTP Client Handle Failed");
+    return INTERNAL_UPDATE_ERROR;
+  }
 
-      if (esp_err == ESP_OK && statusCode >= 200 && statusCode < 300 && totalBytesReceived > 0) {
-        manifestFetched = true;
-      } else if (statusCode == 403) {
-        lastErrorDetail = "GitHub rate limit (403)";
-      } else if (esp_err != ESP_OK) {
-        lastErrorDetail = "Check failed: " + std::string(esp_err_to_name(esp_err));
-      } else {
-        lastErrorDetail = "HTTP status " + std::to_string(statusCode);
-      }
-    }
+  esp_err = esp_http_client_set_header(client_handle, "User-Agent", AppVersion::userAgent());
+  if (esp_err != ESP_OK) {
+    LOG_ERR("OTA", "esp_http_client_set_header Failed : %s", esp_err_to_name(esp_err));
     esp_http_client_cleanup(client_handle);
+    return INTERNAL_UPDATE_ERROR;
   }
 
-#if defined(FREEINK_NET_WOLFSSL)
-  if (!manifestFetched) {
-    LOG_INF("OTA", "esp_http_client check failed or unavailable; falling back to wolfSSL SecureHttpClient");
-    releaseParser.reset();
-    totalBytesReceived = 0;
-
-    freeink::SecureHttpClient http;
-    http.setTimeout(30000);
-    http.setInsecure();
-    http.setFollowRedirects(5);
-    http.setUserAgent("CrossInk-ESP32-" CROSSINK_VERSION);
-    http.addHeader("Accept", "application/vnd.github.v3+json");
-
-    if (http.begin(latestReleaseUrl)) {
-      const int status = http.GET([&releaseParser](const uint8_t* data, const size_t len) {
-        totalBytesReceived += len;
-        releaseParser.feed(reinterpret_cast<const char*>(data), len);
-        return true;
-      });
-
-      LOG_INF("OTA", "wolfSSL check completed: status=%d, rx=%zu, complete=%d", status, totalBytesReceived,
-              http.responseComplete() ? 1 : 0);
-
-      if (status >= 200 && status < 300 && totalBytesReceived > 0) {
-        manifestFetched = true;
-        lastErrorDetail.clear();
-      } else if (status == 403) {
-        lastErrorDetail = "GitHub rate limit (403)";
-      } else if (status < 0) {
-        lastErrorDetail = "Check failed: wolfSSL TLS";
-      } else {
-        lastErrorDetail = "HTTP status " + std::to_string(status);
-      }
-    } else {
-      LOG_ERR("OTA", "wolfSSL rejected URL: %s", latestReleaseUrl);
-    }
-  }
-#endif
-
-  if (!manifestFetched) {
-    LOG_ERR("OTA", "Failed to retrieve release manifest: %s", lastErrorDetail.c_str());
+  esp_err = esp_http_client_perform(client_handle);
+  if (esp_err != ESP_OK) {
+    LOG_ERR("OTA", "esp_http_client_perform Failed : %s", esp_err_to_name(esp_err));
+    esp_http_client_cleanup(client_handle);
     return HTTP_ERROR;
   }
 
-  LOG_INF("OTA", "Response received: %zu bytes total. Parser: tag=%s firmware=%s", totalBytesReceived,
-          releaseParser.foundTag() ? "yes" : "no", releaseParser.foundFirmware() ? "yes" : "no");
+  esp_err = esp_http_client_cleanup(client_handle);
+  if (esp_err != ESP_OK) {
+    LOG_ERR("OTA", "esp_http_client_cleanup Failed : %s", esp_err_to_name(esp_err));
+    return INTERNAL_UPDATE_ERROR;
+  }
+
+  LOG_DBG("OTA", "Response received: %zu bytes total", totalBytesReceived);
+  LOG_DBG("OTA", "Parser results: tag=%s firmware=%s", releaseParser.foundTag() ? "yes" : "no",
+          releaseParser.foundFirmware() ? "yes" : "no");
 
   if (!releaseParser.foundTag()) {
     LOG_ERR("OTA", "No tag_name in release JSON");
-    lastErrorDetail = "No tag in release JSON";
     return JSON_PARSE_ERROR;
   }
 
@@ -390,7 +342,6 @@ OtaUpdater::OtaUpdaterError OtaUpdater::checkForUpdate() {
 
   if (!releaseParser.foundFirmware()) {
     LOG_ERR("OTA", "No matching %s asset found for release %s", firmwareAssetStem, latestVersion.c_str());
-    lastErrorDetail = "No firmware asset in release";
     return NO_UPDATE;
   }
 
@@ -400,9 +351,9 @@ OtaUpdater::OtaUpdaterError OtaUpdater::checkForUpdate() {
   totalSize = otaSize;
   updateAvailable = true;
 
-  LOG_INF("OTA", "Found update: tag=%s size=%zu sha256=%s", latestVersion.c_str(), otaSize,
+  LOG_DBG("OTA", "Found update: tag=%s size=%zu sha256=%s", latestVersion.c_str(), otaSize,
           otaSha256.empty() ? "missing" : "present");
-  LOG_INF("OTA", "Firmware URL: %s", otaUrl.c_str());
+  LOG_DBG("OTA", "Firmware URL: %s", otaUrl.c_str());
   return OK;
 }
 
@@ -414,7 +365,7 @@ bool OtaUpdater::isUpdateNewer() const {
   const char* latestStr = latestVersion.c_str();
   if (latestStr[0] == 'v' || latestStr[0] == 'V') ++latestStr;
 
-  const char* currentStr = CROSSINK_VERSION;
+  const char* currentStr = AppVersion::version();
   if (currentStr[0] == 'v' || currentStr[0] == 'V') ++currentStr;
 
   if (strcmp(latestStr, currentStr) == 0) {
@@ -422,11 +373,11 @@ bool OtaUpdater::isUpdateNewer() const {
   }
 
   const ParsedVersion parsedLatest = parseVersion(latestVersion.c_str());
-  const ParsedVersion parsedCurrent = parseVersion(CROSSINK_VERSION);
+  const ParsedVersion parsedCurrent = parseVersion(AppVersion::version());
 
   if (parsedLatest.valid && parsedCurrent.valid) {
-    const int comparison = compareVersions(latestVersion.c_str(), CROSSINK_VERSION);
-    LOG_DBG("OTA", "Version comparison latest=%s current=%s result=%d", latestVersion.c_str(), CROSSINK_VERSION,
+    const int comparison = compareVersions(latestVersion.c_str(), AppVersion::version());
+    LOG_DBG("OTA", "Version comparison latest=%s current=%s result=%d", latestVersion.c_str(), AppVersion::version(),
             comparison);
     // If parsed versions match numerically (e.g. same release numbers), it is not a newer update
     return comparison > 0;
@@ -512,15 +463,12 @@ OtaUpdater::OtaUpdaterError OtaUpdater::installUpdate(ProgressCallback onProgres
   HttpDownloader::DownloadOptions downloadOptions;
   downloadOptions.shouldCancel = isCancellationRequested;
   // wolfSSL currently has no CA bundle, so only use it when the trusted release
-  // manifest supplied a digest that pins the firmware bytes.
-  // Note: if wolfSSL fails (e.g. handshake failure, memory spike, or TLS error on redirect),
-  // we will try falling back to the standard ESP_HTTP transport before aborting.
+  // manifest supplied a digest that pins the firmware bytes. Older HTTPS
+  // releases without a digest retain the verified esp_http_client path.
   if (hasManifestSha256) downloadOptions.transport = HttpDownloader::Transport::WOLFSSL;
-  LOG_INF("OTA", "Staging firmware download: url=%s heap=%u maxAlloc=%u transport=%s", otaUrl.c_str(),
-          ESP.getFreeHeap(), ESP.getMaxAllocHeap(),
-          downloadOptions.transport == HttpDownloader::Transport::WOLFSSL ? "wolfSSL" : "ESP_HTTP");
-
-  auto transferResult = HttpDownloader::downloadToFile(
+  LOG_INF("OTA", "Staging firmware download: url=%s heap=%u maxAlloc=%u", otaUrl.c_str(), ESP.getFreeHeap(),
+          ESP.getMaxAllocHeap());
+  const auto transferResult = HttpDownloader::downloadToFile(
       otaUrl, OTA_STAGE_PATH,
       [&](const size_t downloaded, const size_t total) {
         if (stagingWork == 0 && total > 0) {
@@ -531,45 +479,20 @@ OtaUpdater::OtaUpdaterError OtaUpdater::installUpdate(ProgressCallback onProgres
         processedSize = downloaded;
         notifyOtaProgress(&installCtx, false);
       },
-      nullptr, "", "", downloadOptions);
-
-  if (transferResult != HttpDownloader::OK && downloadOptions.transport == HttpDownloader::Transport::WOLFSSL &&
-      !isCancellationRequested()) {
-    LOG_INF("OTA", "wolfSSL staging download failed (result=%d); retrying with ESP_HTTP transport",
-            static_cast<int>(transferResult));
-    Storage.remove(OTA_STAGE_PATH);
-    processedSize = 0;
-    downloadOptions.transport = HttpDownloader::Transport::ESP_HTTP;
-    transferResult = HttpDownloader::downloadToFile(
-        otaUrl, OTA_STAGE_PATH,
-        [&](const size_t downloaded, const size_t total) {
-          if (stagingWork == 0 && total > 0) {
-            stagingWork = total;
-            totalSize = stagingWork * 2;
-            installCtx.totalSize = totalSize;
-          }
-          processedSize = downloaded;
-          notifyOtaProgress(&installCtx, false);
-        },
-        nullptr, "", "", downloadOptions);
-  }
+      nullptr, "", "", std::move(downloadOptions));
 
   if (transferResult != HttpDownloader::OK) {
     if (transferResult == HttpDownloader::ABORTED || isCancellationRequested()) {
       LOG_INF("OTA", "Update cancelled");
-      lastErrorDetail = "Cancelled";
       return CANCELLED_ERROR;
     }
-    LOG_ERR("OTA", "Firmware download failed after %zu/%zu bytes (err=%d)", processedSize, totalSize,
-            static_cast<int>(transferResult));
-    lastErrorDetail = "Download failed (code " + std::to_string(static_cast<int>(transferResult)) + ")";
+    LOG_ERR("OTA", "Firmware download failed after %zu/%zu bytes", processedSize, totalSize);
     return HTTP_ERROR;
   }
 
   HalFile stagedFile;
   if (!Storage.openFileForRead("OTA", OTA_STAGE_PATH, stagedFile) || !stagedFile) {
     LOG_ERR("OTA", "Failed to open staged firmware: %s", OTA_STAGE_PATH);
-    lastErrorDetail = "Cannot open staged file";
     Storage.remove(OTA_STAGE_PATH);
     return INTERNAL_UPDATE_ERROR;
   }
@@ -579,7 +502,6 @@ OtaUpdater::OtaUpdaterError OtaUpdater::installUpdate(ProgressCallback onProgres
     const StagedHashResult hashResult = verifyStagedHash(stagedFile, otaSha256.c_str(), &stagedSize);
     if (hashResult == StagedHashResult::MISMATCH) {
       LOG_ERR("OTA", "Firmware sha256 mismatch: expected=%s", otaSha256.c_str());
-      lastErrorDetail = "SHA256 mismatch";
       stagedFile.close();
       Storage.remove(OTA_STAGE_PATH);
       return HASH_MISMATCH_ERROR;
@@ -587,7 +509,6 @@ OtaUpdater::OtaUpdaterError OtaUpdater::installUpdate(ProgressCallback onProgres
     if (hashResult != StagedHashResult::OK) {
       stagedFile.close();
       Storage.remove(OTA_STAGE_PATH);
-      lastErrorDetail = hashResult == StagedHashResult::OOM ? "Out of memory" : "Hash verify failed";
       return hashResult == StagedHashResult::OOM ? OOM_ERROR : INTERNAL_UPDATE_ERROR;
     }
     LOG_INF("OTA", "Firmware sha256 verified");
@@ -595,7 +516,6 @@ OtaUpdater::OtaUpdaterError OtaUpdater::installUpdate(ProgressCallback onProgres
 
   if (otaSize > 0 && stagedSize != otaSize) {
     LOG_ERR("OTA", "Firmware size mismatch: got %zu, expected %zu", stagedSize, otaSize);
-    lastErrorDetail = "Size mismatch";
     stagedFile.close();
     Storage.remove(OTA_STAGE_PATH);
     return INTERNAL_UPDATE_ERROR;
@@ -604,7 +524,6 @@ OtaUpdater::OtaUpdaterError OtaUpdater::installUpdate(ProgressCallback onProgres
   const auto validationResult = firmware_flash::validateOpenImageFile(stagedFile, updatePartition->size);
   if (validationResult != firmware_flash::Result::OK) {
     LOG_ERR("OTA", "Staged firmware validation failed: %s", firmware_flash::resultName(validationResult));
-    lastErrorDetail = std::string("Validation: ") + firmware_flash::resultName(validationResult);
     stagedFile.close();
     Storage.remove(OTA_STAGE_PATH);
     if (validationResult == firmware_flash::Result::BAD_CHIP ||
