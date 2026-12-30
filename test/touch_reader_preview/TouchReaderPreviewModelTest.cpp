@@ -49,6 +49,40 @@ TEST(TouchReaderPreviewModel, ReflowsAcrossCapturedLineBreaksBeforeJustifying) {
   EXPECT_EQ(renderer.drawCalls[3].y, 10);
 }
 
+TEST(TouchReaderPreviewModel, AppliesFocusReadingWhenEnabledInThePreview) {
+  Page page;
+  page.elements.push_back(
+      std::make_unique<PageLine>(makeLine({"a", "I!", "owl", "read", "story", "internationalization"}), 0, 0));
+  GfxRenderer renderer;
+  TouchReaderPreviewModel model;
+  ASSERT_TRUE(model.capture(page, renderer, 1, 100));
+
+  model.renderText(renderer, 2, 0, 0, 120, 100, 0, static_cast<uint8_t>(CssTextAlign::Left), true, false, true);
+
+  const std::array<const char*, 11> runs{"a", "I", "!", "o", "wl", "re", "ad", "sto", "ry", "internati", "onalization"};
+  ASSERT_EQ(renderer.drawCalls.size(), runs.size());
+  for (size_t i = 0; i < runs.size(); ++i) {
+    EXPECT_EQ(renderer.drawCalls[i].text, runs[i]);
+    EXPECT_EQ(renderer.drawCalls[i].style, i == 0 || i % 2 == 1 ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR);
+  }
+}
+
+TEST(TouchReaderPreviewModel, KeepsCjkAndIndicCharactersRegularWithFocusReading) {
+  Page page;
+  page.elements.push_back(std::make_unique<PageLine>(makeLine({"中", "क"}), 0, 0));
+  GfxRenderer renderer;
+  TouchReaderPreviewModel model;
+  ASSERT_TRUE(model.capture(page, renderer, 1, 100));
+
+  model.renderText(renderer, 2, 0, 0, 80, 100, 0, static_cast<uint8_t>(CssTextAlign::Left), true, false, true);
+
+  ASSERT_EQ(renderer.drawCalls.size(), 2U);
+  EXPECT_EQ(renderer.drawCalls[0].text, "中");
+  EXPECT_EQ(renderer.drawCalls[0].style, EpdFontFamily::REGULAR);
+  EXPECT_EQ(renderer.drawCalls[1].text, "क");
+  EXPECT_EQ(renderer.drawCalls[1].style, EpdFontFamily::REGULAR);
+}
+
 TEST(TouchReaderPreviewModel, BalancesLineBreaksLikeTheReaderLayout) {
   Page page;
   page.elements.push_back(std::make_unique<PageLine>(makeLine({"aa", "b", "c", "ddd"}), 0, 0));
@@ -391,4 +425,51 @@ TEST(SampleReaderPreviewModel, DrawsOnlyCompleteLinesInsideThePreview) {
   GfxRenderer tiny;
   model.renderText(tiny, 1, 0, 5, 80, 100, 0, static_cast<uint8_t>(CssTextAlign::Left), false, false, true, 10);
   EXPECT_TRUE(tiny.drawCalls.empty());
+}
+
+TEST(TouchReaderPreviewModel, NegativeWordSpacingTightensNaturalGaps) {
+  Page page;
+  page.elements.push_back(std::make_unique<PageLine>(makeLine({"aa", "bb"}), 0, 0));
+  GfxRenderer renderer;
+  renderer.spaceWidth = 5;
+  TouchReaderPreviewModel model;
+  ASSERT_TRUE(model.capture(page, renderer, 1, 100));
+  for (bool guide : {false, true}) {
+    int previous = 1000;
+    int original = 0;
+    for (int level = 0; level >= -4; --level) {
+      renderer.drawCalls.clear();
+      model.renderText(renderer, 2, 0, 0, 100, 100, WordSpacing::fromLevel(level),
+                       static_cast<uint8_t>(CssTextAlign::Left), false, guide, true);
+      ASSERT_EQ(renderer.drawCalls.size(), guide ? 3u : 2u);
+      const int x = renderer.drawCalls.back().x;
+      EXPECT_LE(x, previous);
+      EXPECT_GT(x, 4);
+      if (level == 0) original = x;
+      previous = x;
+    }
+    EXPECT_EQ(previous, original - 4);
+  }
+}
+
+TEST(WordSpacing, SavedValuesAndSliderRoundTrip) {
+  for (int level = -4; level <= 4; ++level) {
+    const auto value = WordSpacing::fromLevel(level);
+    EXPECT_EQ(WordSpacing::level(value), level);
+    EXPECT_EQ(WordSpacing::fromSlider(WordSpacing::sliderValue(value)), value);
+    if (level >= 0) {
+      EXPECT_EQ(value, level);
+      EXPECT_EQ(WordSpacing::extra(6, value), 10 * level);
+    }
+  }
+  EXPECT_EQ(WordSpacing::fromSlider(4), 0);
+  for (int gap = 1; gap <= 30; ++gap) {
+    int previous = gap;
+    for (int level = -1; level >= -4; --level) {
+      const int adjusted = gap + WordSpacing::extra(gap, WordSpacing::fromLevel(level));
+      EXPECT_GE(adjusted, 1);
+      EXPECT_LE(adjusted, previous);
+      previous = adjusted;
+    }
+  }
 }

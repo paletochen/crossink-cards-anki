@@ -29,12 +29,17 @@ WEB = os.path.join(ROOT, "web")
 OUT = os.path.join(ROOT, "src", "network", "html")
 JS_OUT = os.path.join(OUT, "js")
 
+# Match CrossPoint's public host URL. Firmware also serves the old CrossInk path.
+PLUGIN_HOST_SCRIPT = '<script src="/js/plugin-host.js"></script>'
+
 # slug -> (generated identifier, <title>, active nav, extra <head> markup)
 PAGES = {
-    "home":     ("HomePageHtml",     "CrossInk",                   "home",     ""),
-    "files":    ("FilesPageHtml",    "Files - CrossInk",           "files",    '  <script src="/js/jszip.min.js"></script>'),
-    "settings": ("SettingsPageHtml", "Settings - CrossInk Reader", "settings", ""),
-    "fonts":    ("FontsPageHtml",    "Fonts - CrossInk",           "fonts",    ""),
+    "runner":   ("RunnerPageHtml",   "Plugins - CrossInk",           "plugins",  PLUGIN_HOST_SCRIPT),
+    "plugins":  ("PluginsPageHtml",  "Plugins - CrossInk",           "plugins",  PLUGIN_HOST_SCRIPT),
+    "home":     ("HomePageHtml",     "CrossInk",                     "home",     ""),
+    "files":    ("FilesPageHtml",    "Files - CrossInk",             "files",    '<script src="/js/jszip.min.js"></script>' + PLUGIN_HOST_SCRIPT),
+    "settings": ("SettingsPageHtml", "Settings - CrossInk Reader",   "settings", PLUGIN_HOST_SCRIPT),
+    "fonts":    ("FontsPageHtml",    "Fonts - CrossInk",             "fonts",    ""),
 }
 
 PRESERVE_TAGS = "pre|code|textarea|script|style"
@@ -138,10 +143,12 @@ for slug, (ident, title, active, head_extra) in PAGES.items():
     values = {
         "title": title, "v": v, "head_extra": head_extra,
         "styles": page_css, "body": page_html, "script": script,
-        "cls_home": "", "cls_files": "", "cls_settings": "", "cls_fonts": "",
+        "cls_home": "", "cls_files": "", "cls_settings": "", "cls_fonts": "", "cls_plugins": "",
     }
     values[f"cls_{active}"] = ' class="active"'
-    html = minify_html(render(base, values))
+    # The job runner only needs the shared host script. Avoid a concurrent
+    # stylesheet/logo request on the reader's single-client web server.
+    html = minify_html(render(page_html if slug == "runner" else base, values))
     orig, comp = emit_gzip(os.path.join(OUT, f"{ident}.generated.h"), ident, html)
     print(f"{ident:18} {orig:>7}B -> {comp:>6}B gz")
 
@@ -157,3 +164,5 @@ print(f"{'LogoPng':18} {len(logo_png):>7}B raw")
 jszip = read(JS_OUT, "jszip.min.js")
 orig, comp = emit_gzip(os.path.join(JS_OUT, "jszip_minJs.generated.h"), "jszip_minJs", jszip)
 print(f"{'jszip_minJs':18} {orig:>7}B -> {comp:>6}B gz")
+
+orig, comp = emit_gzip(os.path.join(OUT, "PluginHostJs.generated.h"), "PluginHostJs", read(WEB, "assets", "plugin-host.js"))

@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'Tag name for release (e.g. v1.6.0)'
+        description: 'Tag name for release (e.g. v2.1.0)'
         required: false
-        default: 'v1.6.0'
+        default: ''
 
 permissions:
   contents: write
@@ -55,22 +55,28 @@ jobs:
       - name: Pin pioarduino core inside platform penv
         run: |
           set -euo pipefail
+          constraint="$RUNNER_TEMP/crossink-pio-constraint.txt"
+          printf '%s\n' 'pioarduino==6.1.19' > "$constraint"
+          echo "UV_CONSTRAINT=$constraint" >> "$GITHUB_ENV"
           pio pkg install -e default
-          uv pip install --python ~/.platformio/penv/bin/python "pioarduino==6.1.19"
+          UV_CONSTRAINT="$constraint" uv pip install --python ~/.platformio/penv/bin/python "pioarduino==6.1.19"
           ~/.platformio/penv/bin/pio --version
 
       - name: Determine Release Tag & Version
         id: get_tag
         shell: bash
         run: |
+          BASE_VERSION=$(grep -E '^version\s*=' platformio.ini | head -n1 | awk -F= '{print $2}' | tr -d '[:space:]')
+          BASE_VERSION="${BASE_VERSION:-2.1.0}"
           TIMESTAMP=$(date -u +"%Y%m%d.%H%M")
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "${{ github.event.inputs.tag_name }}" ]; then
             TAG="${{ github.event.inputs.tag_name }}"
           elif [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             TAG="${GITHUB_REF#refs/tags/}"
           else
-            TAG="v1.6.0.${TIMESTAMP}"
+            TAG="v${BASE_VERSION}.${TIMESTAMP}"
           fi
+          echo "base_version=${BASE_VERSION}" >> $GITHUB_OUTPUT
           echo "tag=${TAG}" >> $GITHUB_OUTPUT
           VERSION="${TAG#v}"
           echo "version=${VERSION}" >> $GITHUB_OUTPUT
@@ -89,7 +95,7 @@ jobs:
           path: |
             .pio/build/default/crossink-cards-anki_firmware.bin
             .pio/build/default/crossink-cards-anki_v${{ steps.get_tag.outputs.version }}_firmware.bin
-            .pio/build/default/crossink-cards-anki_v1.6.0_firmware.bin
+            .pio/build/default/crossink-cards-anki_v${{ steps.get_tag.outputs.base_version }}_firmware.bin
             .pio/build/default/firmware.bin
             .pio/build/default/firmware-x3-x4.bin
           if-no-files-found: warn
@@ -102,7 +108,7 @@ jobs:
           files: |
             .pio/build/default/crossink-cards-anki_firmware.bin
             .pio/build/default/crossink-cards-anki_v${{ steps.get_tag.outputs.version }}_firmware.bin
-            .pio/build/default/crossink-cards-anki_v1.6.0_firmware.bin
+            .pio/build/default/crossink-cards-anki_v${{ steps.get_tag.outputs.base_version }}_firmware.bin
             .pio/build/default/firmware.bin
             .pio/build/default/firmware-x3-x4.bin
             .pio/build/default/firmware-x3-x4-v${{ steps.get_tag.outputs.version }}.bin

@@ -951,13 +951,15 @@ void drawGradeButtonHints(GfxRenderer& renderer, const bool leftHanded) {
 
 void drawScaledGlyph(const GfxRenderer& renderer, const EpdFontFamily& font, const uint32_t cp, const int cursorX,
                      const int baselineY, const int scaleHalf, const bool black, const EpdFontFamily::Style style) {
-  const EpdGlyph* glyph = font.getGlyph(cp, style);
   // scaleHalf: 2=1×, 3=1.5×, 4=2× (values below 2 are invalid)
-  if (!glyph || scaleHalf < 2) return;
+  if (scaleHalf < 2) return;
 
-  const EpdFontData* fontData = font.getData(style);
-  if (!fontData) return;
-  const uint8_t* bitmap = renderer.getGlyphBitmap(fontData, glyph);
+  EpdGlyph decoded{};
+  const auto resolved = font.getGlyphData(decoded, cp, style);
+  const EpdGlyph* glyph = resolved.glyph;
+  const EpdFontData* fontData = resolved.fontData;
+  if (!glyph || !fontData) return;
+  const uint8_t* bitmap = renderer.getGlyphBitmap(resolved);
   if (!bitmap) return;
 
   const int baseX = cursorX + scalePx(glyph->left, scaleHalf);
@@ -1031,11 +1033,12 @@ int drawScaledText(const GfxRenderer& renderer, const int x, const int y, const 
   int lastBaseWidth = 0;
   int lastBaseTop = 0;
 
+  EpdGlyph decoded{};
   while ((cp = utf8NextCodepoint(reinterpret_cast<const uint8_t**>(&cursor)))) {
     if (cp >= 0x0591 && cp <= 0x05C7) continue;
 
     if (utf8IsCombiningMark(cp)) {
-      const EpdGlyph* combiningGlyph = font.getGlyph(cp, style);
+      const EpdGlyph* combiningGlyph = font.getGlyph(decoded, cp, style);
       if (!combiningGlyph) continue;
       const auto anchor = combiningMark::anchorFor(cp);
       const int raiseBy =
@@ -1052,7 +1055,7 @@ int drawScaledText(const GfxRenderer& renderer, const int x, const int y, const 
       penX += scalePx(fp4::toPixel(prevAdvanceFP + kernFP), scaleHalf);
     }
 
-    const EpdGlyph* glyph = font.getGlyph(cp, style);
+    const EpdGlyph* glyph = font.getGlyph(decoded, cp, style);
     lastBaseX = penX;
     lastBaseLeft = glyph ? glyph->left : 0;
     lastBaseWidth = glyph ? glyph->width : 0;
@@ -1266,7 +1269,7 @@ void AnkiActivity::startNetworkAction(const NetworkAction action) {
 void AnkiActivity::onWifiSelectionComplete(const bool success) {
   if (!success) {
     state = State::ERROR;
-    message = tr(STR_WIFI_CONN_FAILED);
+    message = tr(STR_DASHBOARD_WIFI_FAILED);
     restartOnDismiss = true;
     requestUpdate();
     return;

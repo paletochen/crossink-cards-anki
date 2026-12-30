@@ -24,6 +24,7 @@ class CrossPointState : public PersistableStore<CrossPointState> {
   std::string openEpubPath;
   std::string favoriteSleepImagePath;
   std::string preferredSleepFolderPath;
+  std::string chargePreparationFolder;
   uint16_t recentSleepImages[SLEEP_RECENT_COUNT] = {};  // circular buffer of recent wallpaper indices
   uint8_t recentSleepPos = 0;                           // next write slot
   uint8_t recentSleepFill = 0;                          // valid entries (0..SLEEP_RECENT_COUNT)
@@ -49,6 +50,9 @@ class CrossPointState : public PersistableStore<CrossPointState> {
   // True only when Quick Lock turned an active frontlight off. It survives a
   // normal Quick Lock session so its matching unlock can restore the light.
   bool quickLockRestoreFrontlight = false;
+  // Release notes revision the user has dismissed / last auto-tried a language pack update for (0 = never).
+  uint16_t releaseNotesSeen = 0;
+  uint16_t releaseNotesUpdateTried = 0;
   PendingOverlayResume pendingOverlayResume{};
 
   void setPendingOverlayResume(PendingOverlayResume value);

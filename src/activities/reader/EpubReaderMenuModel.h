@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 
 enum class EpubReaderMenuAction : uint8_t {
   SELECT_CHAPTER,
@@ -35,6 +36,7 @@ enum class EpubReaderMenuAction : uint8_t {
   SET_BOOK_DICTIONARY,
   STATUS_BAR_SETTINGS,
   RESET_BOOK_READER_SETTINGS,
+  SET_BOOK_READER_SETTINGS_AS_DEFAULT,
 };
 
 enum class ReaderDrawerTab : uint8_t { Font = 0, Layout = 1, More = 2, Location = 3, Settings = 4, Count };
@@ -45,8 +47,6 @@ constexpr ReaderDrawerTab adjacentReaderDrawerTab(const ReaderDrawerTab tab, con
   return static_cast<ReaderDrawerTab>((current + (forward ? 1 : READER_DRAWER_TAB_COUNT - 1)) %
                                       READER_DRAWER_TAB_COUNT);
 }
-constexpr uint16_t READER_AUTO_PAGE_TURN_MIN_SECONDS = 5;
-constexpr uint16_t READER_AUTO_PAGE_TURN_MAX_SECONDS = 120;
 
 enum class ReaderDrawerPane : uint8_t {
   Root = 0,
@@ -62,6 +62,7 @@ enum class ReaderDrawerPane : uint8_t {
   DictionaryFont,
   EnumOptions,
   TtfRendering,
+  CharacterSpacing,
 };
 
 enum class ReaderButtonSliderInput : uint8_t { Next, Previous, Confirm, Back };
@@ -99,8 +100,11 @@ enum class ReaderDrawerCatalogItem : uint8_t {
   DictionaryFont,
   Spacing,
   TextAa,
+  TwoToneTextAa,
+  TextDarkness,
   Focus,
   GuideDots,
+  RuledLines,
   Margins,
   Orientation,
   Alignment,
@@ -109,6 +113,7 @@ enum class ReaderDrawerCatalogItem : uint8_t {
   ExtraSpacing,
   ForceIndents,
   EmbeddedStyle,
+  PublisherFonts,
   Images,
   SelectChapter,
   GoToPercent,
@@ -135,6 +140,7 @@ enum class ReaderDrawerCatalogItem : uint8_t {
   AutoPageTurn,
   FontFamily,
   FontSize,
+  CharacterSpacing,
   DictionaryFontFamily,
   DictionaryFontSize,
   TtfHinting,
@@ -150,6 +156,8 @@ enum class ReaderDrawerCatalogItem : uint8_t {
   SyncProgress,
   NearbyPositionSync,
   SendNearbyBook,
+  BookWordHoldAction,
+  SetBookReaderSettingsAsDefault,
 };
 
 struct ReaderDrawerAvailability {
@@ -162,6 +170,7 @@ struct ReaderDrawerAvailability {
   bool buttonDevice = false;
   bool globalStatsEnabled = true;
   bool bookStatsEnabled = true;
+  bool hasBookReaderOverrides = false;
 };
 
 struct ReaderDrawerTabCatalog {
@@ -177,11 +186,19 @@ constexpr ReaderDrawerCatalog makeReaderDrawerCatalog(const ReaderDrawerAvailabi
   ReaderDrawerCatalog catalog{};
   auto& font = catalog[static_cast<size_t>(ReaderDrawerTab::Font)];
   font.add(ReaderDrawerCatalogItem::ReaderFont);
+#if CROSSINK_SCALABLE_FONTS
+  font.add(ReaderDrawerCatalogItem::PublisherFonts);
+#endif
   font.add(ReaderDrawerCatalogItem::DictionaryFont);
   font.add(ReaderDrawerCatalogItem::Spacing);
   font.add(ReaderDrawerCatalogItem::TextAa);
+#if FREEINK_DEVICE_EEGO_A4
+  font.add(ReaderDrawerCatalogItem::TwoToneTextAa);
+#endif
+  font.add(ReaderDrawerCatalogItem::TextDarkness);
   font.add(ReaderDrawerCatalogItem::Focus);
   font.add(ReaderDrawerCatalogItem::GuideDots);
+  font.add(ReaderDrawerCatalogItem::RuledLines);
 
   auto& layout = catalog[static_cast<size_t>(ReaderDrawerTab::Layout)];
   layout.add(ReaderDrawerCatalogItem::Margins);
@@ -226,6 +243,9 @@ constexpr ReaderDrawerCatalog makeReaderDrawerCatalog(const ReaderDrawerAvailabi
   auto& settings = catalog[static_cast<size_t>(ReaderDrawerTab::Settings)];
   settings.add(ReaderDrawerCatalogItem::StatusBar);
   settings.add(ReaderDrawerCatalogItem::Controls);
+#if CROSSINK_APP_CAP_TOUCH
+  if (!available.buttonDevice) settings.add(ReaderDrawerCatalogItem::BookWordHoldAction);
+#endif
   settings.add(ReaderDrawerCatalogItem::BookDictionary);
   settings.add(ReaderDrawerCatalogItem::RenderMode);
   settings.add(ReaderDrawerCatalogItem::IndexingMethod);
@@ -235,27 +255,37 @@ constexpr ReaderDrawerCatalog makeReaderDrawerCatalog(const ReaderDrawerAvailabi
   settings.add(ReaderDrawerCatalogItem::DeleteCache);
   if (available.globalStatsEnabled && available.bookStatsEnabled) settings.add(ReaderDrawerCatalogItem::DeleteStats);
   settings.add(ReaderDrawerCatalogItem::ResetBookReaderSettings);
+  if (available.hasBookReaderOverrides) settings.add(ReaderDrawerCatalogItem::SetBookReaderSettingsAsDefault);
   return catalog;
 }
 
 constexpr bool readerDrawerStepChangesSettings(const ReaderDrawerPane pane) {
-  return pane == ReaderDrawerPane::Spacing || pane == ReaderDrawerPane::Margins ||
-         pane == ReaderDrawerPane::AutoPageTurn;
+  return pane == ReaderDrawerPane::CharacterSpacing || pane == ReaderDrawerPane::Spacing ||
+         pane == ReaderDrawerPane::Margins || pane == ReaderDrawerPane::AutoPageTurn;
+}
+
+constexpr bool readerDrawerPreviewsEnum(const ReaderDrawerCatalogItem row) {
+  return row == ReaderDrawerCatalogItem::FontSize || row == ReaderDrawerCatalogItem::Alignment ||
+         row == ReaderDrawerCatalogItem::RuledLines;
 }
 
 // Only settings with an existing live text preview reserve sample space.
 constexpr bool readerDrawerShowsSamplePreview(const ReaderDrawerPane pane, const ReaderDrawerTab tab,
                                               const ReaderDrawerCatalogItem option) {
   return (pane == ReaderDrawerPane::Root && tab == ReaderDrawerTab::Font) || pane == ReaderDrawerPane::ReaderFont ||
-         pane == ReaderDrawerPane::FontFamily || pane == ReaderDrawerPane::Spacing ||
-         pane == ReaderDrawerPane::Margins ||
-         (pane == ReaderDrawerPane::EnumOptions &&
-          (option == ReaderDrawerCatalogItem::FontSize || option == ReaderDrawerCatalogItem::Alignment));
+         pane == ReaderDrawerPane::FontFamily || pane == ReaderDrawerPane::CharacterSpacing ||
+         pane == ReaderDrawerPane::Spacing || pane == ReaderDrawerPane::Margins ||
+         (pane == ReaderDrawerPane::EnumOptions && readerDrawerPreviewsEnum(option));
 }
 
 constexpr bool readerDrawerSliderPreviewsText(const ReaderDrawerPane pane) {
-  return pane == ReaderDrawerPane::Spacing || pane == ReaderDrawerPane::Margins;
+  return pane == ReaderDrawerPane::CharacterSpacing || pane == ReaderDrawerPane::Spacing ||
+         pane == ReaderDrawerPane::Margins;
 }
+
+// A landscape body is too short to stack a readable sample above the controls,
+// so every preview pane puts the sample in a full-height column beside them.
+constexpr bool readerDrawerSamplePreviewBesideControls(const bool landscape) { return landscape; }
 
 constexpr bool shouldRenderReaderDrawerAntiAliasing(const bool previewRendered, const bool textAntiAliasing,
                                                     const bool foregroundBlack) {
@@ -323,11 +353,15 @@ struct ReaderSettingsDraft {
   std::array<char, 64> sdFontFamilyName{};
   uint8_t lineHeightPercent = 0;
   uint8_t wordSpacing = 0;
+  uint8_t characterSpacing = 5;
   uint8_t screenMarginVertical = 0;
   uint8_t screenMarginHorizontal = 0;
   uint8_t orientation = 0;
   uint8_t paragraphAlignment = 0;
   uint8_t textAntiAliasing = 0;
+  uint8_t twoToneTextAA = 0;
+  uint8_t textDarkness = 0;
+  uint8_t ruledLines = 0;
   uint8_t focusReadingEnabled = 0;
   uint8_t guideReadingEnabled = 0;
   uint8_t hyphenationEnabled = 0;
@@ -335,7 +369,9 @@ struct ReaderSettingsDraft {
   uint8_t extraParagraphSpacing = 0;
   uint8_t forceParagraphIndents = 0;
   uint8_t embeddedStyle = 0;
+  uint8_t publisherFonts = 0;
   uint8_t imageRendering = 0;
+  uint8_t imageGrayscale = 1;
   uint8_t epubRenderMode = 0;
   uint8_t indexingMethod = 0;
 };
@@ -344,6 +380,13 @@ inline void restoreReaderDraftFont(ReaderSettingsDraft& draft, const ReaderSetti
   draft.fontFamily = lastGood.fontFamily;
   draft.readerFontPointSize = lastGood.readerFontPointSize;
   draft.sdFontFamilyName = lastGood.sdFontFamilyName;
+}
+
+// A size picked from the installed family can be applied when the book resumes,
+// even if the drawer lacked enough memory to draw its optional sample.
+inline void restoreUnpreviewedSdFamily(ReaderSettingsDraft& draft, const ReaderSettingsDraft& lastGood) {
+  if (draft.sdFontFamilyName[0] && std::strcmp(draft.sdFontFamilyName.data(), lastGood.sdFontFamilyName.data()) != 0)
+    restoreReaderDraftFont(draft, lastGood);
 }
 
 enum class ReaderSettingsChangeMask : uint8_t {

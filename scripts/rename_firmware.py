@@ -139,9 +139,13 @@ def rename_firmware(source, target, env):
     _copy_artifact(src, default_dst)
 
     # Relatable firmware name for crossink-cards-anki
+    try:
+        base_version = env.GetProjectConfig().get('crossink', 'version').strip()
+    except Exception:
+        base_version = '2.1.0'
     crossink_cards_dst = os.path.join(build_dir, f'crossink-cards-anki_firmware.bin')
     _copy_artifact(src, crossink_cards_dst)
-    crossink_cards_ver_dst = os.path.join(build_dir, f'crossink-cards-anki_v1.6.0_firmware.bin')
+    crossink_cards_ver_dst = os.path.join(build_dir, f'crossink-cards-anki_v{base_version}_firmware.bin')
     _copy_artifact(src, crossink_cards_ver_dst)
 
     if _is_rc_artifact_build(env):

@@ -39,9 +39,13 @@ class Activity {
   virtual ~Activity() = default;
   virtual void onEnter();
   virtual void onExit();
+  virtual void prepareForSleep() {}
   virtual void loop() {}
 
   virtual void render(RenderLock&&) {}
+  // Optional work on the render task with the render lock held. The current
+  // frame and touch targets stay in place.
+  virtual void renderIdle() {}
 
   // Let activities that need more than a framebuffer refresh prepare a full redraw.
   virtual bool prepareManualRefresh() { return false; }
@@ -74,7 +78,11 @@ class Activity {
   // Reader-mode child screens may also report isReaderActivity(); only the
   // activity owning the open book should be the Home/Reader unwind target.
   virtual bool isBookReaderActivity() const { return false; }
+  // Lists use spatial menu directions; text-selection/keyboard screens keep their own navigation rules.
+  virtual bool usesMenuButtonOrientation() const { return !isBookReaderActivity(); }
   virtual bool isHomeActivity() const { return false; }
+  // Only a working first-boot destination may accept a pending OTA slot.
+  virtual bool isUsableBootScreen() const { return isHomeActivity(); }
   // The open book uses its vertical swipe actions across the entire page;
   // dialogs and lists retain their normal edge or scroll gestures.
   virtual bool usesFullScreenReaderVerticalSwipes() const { return false; }
@@ -105,6 +113,9 @@ class Activity {
   // Completed two-finger rotations are routed only to activities that can
   // safely rebuild their content for a new screen orientation.
   virtual bool handleTwoFingerRotation(bool clockwise) { return false; }
+#if CROSSINK_APP_CAP_TOUCH
+  virtual void cancelPendingReaderPinch() {}
+#endif
   virtual bool openReaderSettingsMenu() { return false; }
   virtual bool handleShortcutAction(uint8_t) { return false; }
   virtual bool handleShortcutAction(CrossPointSettings::SHORT_PWRBTN) { return false; }

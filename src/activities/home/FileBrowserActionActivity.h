@@ -31,6 +31,8 @@ enum class FileBrowserAction : int {
   Rename = 18,
   ReadingStats = 19,
   ToggleBookStatsTracking = 20,
+  UploadFolderProgress = 21,
+  SyncProgress = 22,
 };
 
 class FileBrowserActionActivity final : public Activity {
@@ -48,6 +50,11 @@ class FileBrowserActionActivity final : public Activity {
   void onEnter() override;
   void loop() override;
   void render(RenderLock&&) override;
+
+#ifdef SIMULATOR
+  const std::string& simulatorTitle() const { return title; }
+  Rect simulatorOptionRect(const int index) const { return optionPopup.simulatorOptionRect(index); }
+#endif
 
  private:
   void finishCancelled();

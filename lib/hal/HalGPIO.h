@@ -4,6 +4,7 @@
 #include <InputManager.h>
 
 #include "AppCapabilities.h"
+#include "ButtonInputBuffer.h"
 
 // Display SPI pins (custom pins for XteinkX4, not hardware SPI defaults)
 #define EPD_SCLK 8   // SPI Clock
@@ -22,6 +23,7 @@
 class HalGPIO {
 #if CROSSPOINT_EMULATED == 0
   InputManager inputMgr;
+  ButtonInputBuffer::Frame buttonFrame;
 #endif
 
   bool lastUsbConnected = false;
@@ -90,6 +92,15 @@ class HalGPIO {
 
   // Button input methods
   void update();
+  void startButtonCapture();
+  void stopButtonCapture();
+  bool prepareForDeepSleep();
+  bool hasToggleSwitch() const;
+  bool isToggleSwitchOn() const;
+  uint32_t buttonSampleTime() const;
+  bool hasPendingButtonInput() const;
+  // Returns early on a hardware input edge; retains timed polling as fallback.
+  bool waitForInput(uint32_t timeoutMs);
   bool isPressed(uint8_t buttonIndex) const;
   bool wasPressed(uint8_t buttonIndex) const;
   bool wasAnyPressed() const;
@@ -124,6 +135,8 @@ class HalGPIO {
   bool wasSwipe(float& nxStart, float& nyStart, float& nxEnd, float& nyEnd) const;
   bool wasTouchActivity() const;
 #else
+  // Preserve instance signatures across capability builds, including pointers-to-members.
+  // cppcheck-suppress-begin functionStatic
   constexpr bool hasTouch() const { return false; }
   constexpr bool supportsMultiTouch() const { return false; }
   constexpr TouchSnapshot getTouchSnapshot() const { return {}; }
@@ -133,8 +146,13 @@ class HalGPIO {
   constexpr bool wasHomeKeyPressed() const { return false; }
   constexpr bool wasHomeKeyTapped() const { return false; }
   constexpr bool wasHomeKeyLongPressed() const { return false; }
+  // cppcheck-suppress-end functionStatic
 #endif
   void setSharedConfirmPowerShortPressEmitsPower(bool enabled);
+
+#if FREEINK_DEVICE_PICCO && !defined(SIMULATOR)
+  bool isPowerButtonPhysicallyPressed() const { return inputMgr.isPowerButtonPhysicallyPressed(); }
+#endif
 
   // Verify the physical power button through debounce, then require a long
   // hold when the saved shortcut does not permit short-press wake.
@@ -145,9 +163,17 @@ class HalGPIO {
   // Check if USB is connected
   bool isUsbConnected() const;
 
+#if FREEINK_DEVICE_PICCO && !defined(SIMULATOR)
+  // Charger input rail only: an unknown reading is not a disconnect.
+  bool readUsbInputPower(bool& present) const;
+#endif
+
   // Return the latest loop-owned sample. Before the first update(), fall back
   // to a direct probe so setup-time callers still report external power.
   bool isUsbConnectedCached() const;
+#if FREEINK_DEVICE_X3
+  bool isUsbHostConnected() const;
+#endif
 
   // Whether a cold boot with no USB detected can be trusted to mean a held
   // power button on the active board's power topology.

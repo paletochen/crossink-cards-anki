@@ -2,7 +2,7 @@
 
 > A customized firmware fork combining the refined typography and reading statistics of **[CrossInk](https://github.com/uxjulia/CrossInk)**, the dynamic always-on e-ink display capabilities of **[CrossPoint Cards](https://github.com/petereading/crosspoint-cards)**, and full two-way cloud **Anki Flashcard review & synchronization**.
 
-Designed and tuned specifically for the **Xteink X3** (and compatible with X4, X4 Pro, X4 Classic, and Seeed Studio Sticky).
+Designed and tuned specifically for the **Xteink X3** (and compatible with X4, X4 Pro, X4 Classic, Seeed Studio Sticky, EEGO Reader A4, and BOOX Picco).
 
 <table>
   <tr>
@@ -50,7 +50,7 @@ Designed and tuned specifically for the **Xteink X3** (and compatible with X4, X
 
 ### 📖 Refined Reader & Typography
 - **Handpicked Fonts:** Built-in **Bitter** (contemporary slab-serif, consistent stroke weights for crisp e-ink rendering) and **Lexend Deca** (research-backed sans-serif designed for reading fluency), plus Inter for display UI.
-- **Reader Font Sizes:** 10 pt, 12 pt, 14 pt, and 16 pt with anti-aliasing.
+- **Reader Font Sizes:** 10 pt, 12 pt, 14 pt, and 16 pt with anti-aliasing (scalable 8–22 pt on S3 devices).
 - **Expanded Glyphs:** Music notation, selected Cyrillic characters, and Project Hail Mary CJK glyph support.
 - **Reading Stats:** Tracks total books read, total reading time, sessions, pages turned, average session duration, and pages per minute. Sync reading stats or reading progress between devices.
 - **Focused Modes:** Focus Reading, Guide Dots, Force Paragraph Indents, and quick in-book adjustment menus.

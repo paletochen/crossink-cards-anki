@@ -15,17 +15,24 @@
 #include <string>
 #include <vector>
 
+#include "CrossPointSettings.h"
 #include "EpubReaderMenuModel.h"
 #include "TouchReaderPreviewModel.h"
 #include "activities/Activity.h"
 #include "util/ButtonNavigator.h"
 #if CROSSINK_SCALABLE_FONTS
 #include "TtfRenderProfileStore.h"
+#include "components/OptionPopup.h"
 #endif
 
 class EpubReaderDrawerActivity final : public Activity {
  public:
-  using SaveSettingsCallback = void (*)(void* ctx);
+#ifdef SIMULATOR
+  friend struct SliderOrientationSmokeTest;
+  friend struct ClippingSelectionSmokeTest;
+#endif
+  // Returns whether the book has reader overrides after the save.
+  using SaveSettingsCallback = bool (*)(void* ctx);
   using SaveGlobalSettingsCallback = void (*)(void* ctx);
   using GlobalSettingsEditCallback = void (*)(void* ctx);
   using DictionaryFontChangedCallback = void (*)(void* ctx, const char* familyName, uint8_t pointSize);
@@ -45,10 +52,30 @@ class EpubReaderDrawerActivity final : public Activity {
       const char* dictionaryFontFamilyName = nullptr, uint8_t dictionaryFontPointSize = 0,
       bool hasDictionaryFontOverride = false, DictionaryFontChangedCallback dictionaryFontChangedCallback = nullptr,
       void* dictionaryFontChangedContext = nullptr,
-      ReaderDrawerState initialState = initialReaderDrawerState(CROSSINK_APP_CAP_TOUCH),
-      std::unique_ptr<EpubReaderPreviewModel> ownedPreviewModel = nullptr);
+      const ReaderDrawerState& initialState = initialReaderDrawerState(CROSSINK_APP_CAP_TOUCH),
+      std::unique_ptr<EpubReaderPreviewModel> ownedPreviewModel = nullptr, bool hasBookReaderOverrides = false);
+
+  using SaveBookWordHoldAction = bool (*)(void* ctx, uint8_t action);
+  // Uses the reader settings context supplied to the constructor.
+  void setBookWordHoldAction(uint8_t action, SaveBookWordHoldAction save) {
+    bookWordHoldAction = action;
+    saveBookWordHoldAction = save;
+  }
+
+  // Button menu only: shown under the book title. Set before the activity starts.
+  void setTimeLeft(const ReaderTimeLeftLabels& labels) { timeLeft = labels; }
+  void setChapterTitle(std::string title) { chapterTitle = std::move(title); }
+#if CROSSINK_SCALABLE_FONTS
+  using PublisherBodyFontProbe = uint32_t (*)(void* context);
+  void setPublisherBodyFontProbe(PublisherBodyFontProbe probe, void* context) {
+    publisherBodyFontProbe = probe;
+    publisherBodyFontContext = context;
+  }
+#endif
 
 #ifdef SIMULATOR
+  friend struct ReaderDrawerLayoutSmokeTest;
+  freeink::ui::Rect simulatorHandleRect() const { return drawerHandleRect; }
   const ReaderDrawerState& simulatorState() const { return state; }
   bool simulatorFocusedRowVisible() const {
     return buttonFocusActive && state.selectedIndex >= activeTopIndex() &&
@@ -115,6 +142,17 @@ class EpubReaderDrawerActivity final : public Activity {
   const uint32_t chapterPageCount = 0;
   const bool chapterPageCountEstimated = false;
   const uint32_t stablePageSeed = 0;
+  std::string chapterTitle;
+  ReaderTimeLeftLabels timeLeft;
+#if CROSSINK_SCALABLE_FONTS
+  uint32_t publisherBodyFontFamily = 0;
+  PublisherBodyFontProbe publisherBodyFontProbe = nullptr;
+  void* publisherBodyFontContext = nullptr;
+  char publisherBodyFontName[64] = {};
+  bool publisherBodyFontNameResolved = false;
+  void resolvePublisherBodyFontName();
+#endif
+  bool publisherBodyFontActive() const;
   // Touch uses the Percent keypad directly. Button devices start on the slider
   // and can open this keypad by holding Confirm, as in the old selector.
   char entryText[8] = {0};
@@ -134,6 +172,7 @@ class EpubReaderDrawerActivity final : public Activity {
   bool isCurrentPageBookmarked = false;
   bool isBookCompleted = false;
   bool showReadingPaceReset = false;
+  bool hasBookReaderOverrides = false;
   bool settingsChanged = false;
   bool didChangeSettings = false;
   bool previewDirty = false;
@@ -145,7 +184,7 @@ class EpubReaderDrawerActivity final : public Activity {
   bool buttonFocusActive = false;
   ReaderButtonSliderState buttonSliderState{};
   bool automaticPageTurnActive = false;
-  uint16_t autoPageTurnIntervalSeconds = READER_AUTO_PAGE_TURN_MIN_SECONDS;
+  uint16_t autoPageTurnIntervalSeconds = 0;
 
   ReaderDrawerState state{};
   ReaderSettingsDraft draft{};
@@ -174,6 +213,8 @@ class EpubReaderDrawerActivity final : public Activity {
 
   SaveSettingsCallback saveReaderSettingsCallback = nullptr;
   void* saveReaderSettingsContext = nullptr;
+  SaveBookWordHoldAction saveBookWordHoldAction = nullptr;
+  uint8_t bookWordHoldAction = CrossPointSettings::WORD_HOLD_USE_GLOBAL;
   SaveGlobalSettingsCallback saveGlobalSettingsCallback = nullptr;
   void* saveGlobalSettingsContext = nullptr;
   GlobalSettingsEditCallback beginGlobalSettingsEditCallback = nullptr;
@@ -206,12 +247,15 @@ class EpubReaderDrawerActivity final : public Activity {
   void buildDrawer(UiApp::ScreenType& screen);
   void drawButtonBookHeader();
   bool showsSamplePreview() const;
+  bool showsSamplePreviewAaNote(const ReaderSettingsDraft& settings) const;
+  bool samplePreviewBesideControls() const;
   void renderPreviewUnavailable();
   void renderSamplePreviewText(const ReaderSettingsDraft& settings, int fontId);
   void buildTabBar(UiApp::ScreenType& screen, freeink::ui::Rect rect, bool drawBottomRule);
   void buildPaneHeader(UiApp::ScreenType& screen);
-  void buildRootRows(UiApp::ScreenType& screen);
+  void buildRows(UiApp::ScreenType& screen);
   void buildSimplePane(UiApp::ScreenType& screen);
+  void buildCharacterSpacingPane(UiApp::ScreenType& screen);
   void buildSpacingPane(UiApp::ScreenType& screen);
   void buildMarginsPane(UiApp::ScreenType& screen);
   void buildPercentPane(UiApp::ScreenType& screen);
@@ -239,6 +283,7 @@ class EpubReaderDrawerActivity final : public Activity {
   void closeAndReturn(bool cancelled, EpubReaderMenuAction action = EpubReaderMenuAction::GO_HOME,
                       bool reopenDrawer = true);
   void commitSettings();
+  void refreshRootRows();
   static ReaderSettingsDraft captureSettings();
   static void applySettings(const ReaderSettingsDraft& settings);
   void markSettingChanged(ReaderSettingsChangeMask mask);
@@ -277,13 +322,14 @@ class EpubReaderDrawerActivity final : public Activity {
   void discoverFonts();
   void refreshTtfRenderingRow();
 #if CROSSINK_SCALABLE_FONTS
+  OptionPopup ttfResetPopup;
   TtfRenderProfile ttfRenderProfile{};
   TtfRenderProfile initialTtfRenderProfile{};
   bool ttfRenderingChanged = false;
 
   void rebuildTtfRenderingRows();
   void showTtfRenderingOptions(RowId row);
-  void saveTtfRenderingProfile();
+  bool saveTtfRenderingProfile();
   void finishTtfRenderingEdit();
 #endif
   void discoverDictionaries();

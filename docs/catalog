@@ -2,64 +2,94 @@
   "schema_version": 1,
   "releases": [
     {
-      "id": "stable-1.6.1-x3-x4",
+      "id": "stable-2.1.0-x3-x4",
       "channel": "stable",
-      "name": "1.6.1",
-      "version": "1.6.1",
+      "name": "2.1.0",
+      "version": "2.1.0",
       "variant": "x3-x4",
-      "released_at": "2026-10-04T02:47:55Z",
-      "notes": "CrossInk 1.6.1 stable firmware",
-      "firmware_url": "https://github.com/uxjulia/CrossInk/releases/download/v1.6.1/firmware-x3-x4-v1.6.1.bin",
-      "firmware_sha256": "ac463268560545017a1b4b4a9e294cfbfbe8b0693f5618022ddc7adea06fa1d2",
-      "size": 6311824,
+      "released_at": "2026-12-23T17:16:54Z",
+      "notes": "CrossInk 2.1.0 stable firmware",
+      "firmware_url": "https://github.com/uxjulia/CrossInk/releases/download/v2.1.0/firmware-x3-x4-v2.1.0.bin",
+      "firmware_sha256": "77b2e517b656a8394d04cb44de70e3c4616b98e2cc3472da61776637199357bd",
+      "size": 6202304,
       "supported_devices": [
         "x4",
         "x3"
       ]
     },
     {
-      "id": "stable-1.6.1-sticky",
+      "id": "stable-2.1.0-sticky",
       "channel": "stable",
-      "name": "1.6.1",
-      "version": "1.6.1",
+      "name": "2.1.0",
+      "version": "2.1.0",
       "variant": "sticky",
-      "released_at": "2026-10-04T02:47:55Z",
-      "notes": "CrossInk 1.6.1 stable firmware",
-      "firmware_url": "https://github.com/uxjulia/CrossInk/releases/download/v1.6.1/firmware-sticky-v1.6.1.bin",
-      "firmware_sha256": "733590b013c5c3baa334a23cebf8342bddb01aa5849ebd290d9d8f96b0c4d46f",
-      "size": 5494560,
+      "released_at": "2026-12-23T17:16:54Z",
+      "notes": "CrossInk 2.1.0 stable firmware",
+      "firmware_url": "https://github.com/uxjulia/CrossInk/releases/download/v2.1.0/firmware-sticky-v2.1.0.bin",
+      "firmware_sha256": "5c436cb30c97b7f465d048871a029f13f07abe73115af8659bd21eb93e10a688",
+      "size": 5767488,
       "supported_devices": [
         "sticky"
       ]
     },
     {
-      "id": "stable-1.6.1-x4-pro",
+      "id": "stable-2.1.0-x4-pro",
       "channel": "stable",
-      "name": "1.6.1",
-      "version": "1.6.1",
+      "name": "2.1.0",
+      "version": "2.1.0",
       "variant": "x4-pro",
-      "released_at": "2026-10-04T02:47:55Z",
-      "notes": "CrossInk 1.6.1 stable firmware",
-      "firmware_url": "https://github.com/uxjulia/CrossInk/releases/download/v1.6.1/firmware-x4-pro-v1.6.1.bin",
-      "firmware_sha256": "92aa6a0d8bcdfef160b97e74124c73067b30ced28bae6cae7043467ea909f6fc",
-      "size": 5585008,
+      "released_at": "2026-12-23T17:16:54Z",
+      "notes": "CrossInk 2.1.0 stable firmware",
+      "firmware_url": "https://github.com/uxjulia/CrossInk/releases/download/v2.1.0/firmware-x4-pro-v2.1.0.bin",
+      "firmware_sha256": "77e76a2d8613cb3e19f2076cc6f14cfb3a7e9e978c3cdbc3f11995d42705767f",
+      "size": 5870176,
       "supported_devices": [
         "x4pro"
       ]
     },
     {
-      "id": "stable-1.6.1-x4-classic",
+      "id": "stable-2.1.0-x4-classic",
       "channel": "stable",
-      "name": "1.6.1",
-      "version": "1.6.1",
+      "name": "2.1.0",
+      "version": "2.1.0",
       "variant": "x4-classic",
-      "released_at": "2026-10-04T02:47:55Z",
-      "notes": "CrossInk 1.6.1 stable firmware",
-      "firmware_url": "https://github.com/uxjulia/CrossInk/releases/download/v1.6.1/firmware-x4-classic-v1.6.1.bin",
-      "firmware_sha256": "590311ad847cf5355d23fb9256aab68cc62646694cfb1a4b83a0df401af8aba2",
-      "size": 5449904,
+      "released_at": "2026-12-23T17:16:54Z",
+      "notes": "CrossInk 2.1.0 stable firmware",
+      "firmware_url": "https://github.com/uxjulia/CrossInk/releases/download/v2.1.0/firmware-x4-classic-v2.1.0.bin",
+      "firmware_sha256": "d195bba54849ec9493763f31c8a8d01eb23a6a88616fdf567055270804a609a0",
+      "size": 5720144,
       "supported_devices": [
         "x4c"
+      ]
+    },
+    {
+      "id": "stable-2.1.0-picco",
+      "channel": "stable",
+      "name": "2.1.0",
+      "version": "2.1.0",
+      "variant": "picco",
+      "released_at": "2026-12-23T17:16:54Z",
+      "notes": "CrossInk 2.1.0 stable firmware",
+      "firmware_url": "https://github.com/uxjulia/CrossInk/releases/download/v2.1.0/firmware-picco-v2.1.0.bin",
+      "firmware_sha256": "fbc61feafe33c036949ddadb88ddaf249a3204613c56de8a9e423192a66bcb35",
+      "size": 5868160,
+      "supported_devices": [
+        "picco"
+      ]
+    },
+    {
+      "id": "stable-2.1.0-eego_a4",
+      "channel": "stable",
+      "name": "2.1.0",
+      "version": "2.1.0",
+      "variant": "eego_a4",
+      "released_at": "2026-12-23T17:16:54Z",
+      "notes": "CrossInk 2.1.0 stable firmware",
+      "firmware_url": "https://github.com/uxjulia/CrossInk/releases/download/v2.1.0/firmware-eego_a4-v2.1.0.bin",
+      "firmware_sha256": "736977b837dc138de031ff4654b985489e77dc5fda1e94dfb4fe7898d45918b3",
+      "size": 5859984,
+      "supported_devices": [
+        "eego_a4"
       ]
     }
   ]

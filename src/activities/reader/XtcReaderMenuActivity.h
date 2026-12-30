@@ -22,10 +22,12 @@ class XtcReaderMenuActivity final : public Activity {
     DELETE_CACHE,
     SEND_NEARBY_BOOK,
     DISABLE_TOUCHSCREEN,
+    GO_TO_PERCENT,
   };
 
   XtcReaderMenuActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::string title, bool hasChapters,
-                        bool isBookCompleted, bool globalStatsEnabled, bool bookStatsEnabled);
+                        bool isBookCompleted, bool globalStatsEnabled, bool bookStatsEnabled, int bookPercent,
+                        const ReaderTimeLeftLabels& timeLeft);
 
   void onEnter() override;
   void onExit() override;
@@ -38,7 +40,7 @@ class XtcReaderMenuActivity final : public Activity {
  private:
   using UiHost = UiAppHost<9, 2>;
   using UiApp = UiHost::App;
-  static constexpr size_t kMaxMenuItems = 8;
+  static constexpr size_t kMaxMenuItems = 9;
 
   struct MenuItem {
     MenuAction action;
@@ -51,6 +53,8 @@ class XtcReaderMenuActivity final : public Activity {
 
   ButtonNavigator buttonNavigator;
   std::string title;
+  int bookPercent;
+  ReaderTimeLeftLabels timeLeft;
   std::vector<MenuItem> items;
   bool bookStatsEnabled = true;
   std::array<freeink::ui::ListItem, kMaxMenuItems> listItems{};
