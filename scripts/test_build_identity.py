@@ -30,8 +30,10 @@ class BuildIdentityTest(unittest.TestCase):
             root = Path(project)
             (root / "platformio.ini").write_text("[crossink]\nversion = 1.0.0\n")
             (root / "platformio.local.ini").write_text("[crossink]\nversion = 1.1.0\n")
-            for release, rc, expected in (("", "", "1.1.0"),
-                                          ("v1.2.0", "", "1.2.0"),
+            with patch.dict(os.environ, {"CROSSINK_RELEASE_VERSION": "", "CROSSINK_RC_HASH": ""}):
+                self.assertRegex(MODULE["get_hardware_version"](project, "default"), r"^1\.1\.0\.\d{8}\.\d{4}$")
+            for release, rc, expected in (("v1.2.0", "", "1.2.0"),
+                                          ("v1.2.0.20261230.1315", "", "1.2.0.20261230.1315"),
                                           ("v1.2.0", "abc1234", "1.1.0-abc1234-RC")):
                 with self.subTest(release=release, rc=rc), patch.dict(os.environ, {
                     "CROSSINK_RELEASE_VERSION": release, "CROSSINK_RC_HASH": rc,

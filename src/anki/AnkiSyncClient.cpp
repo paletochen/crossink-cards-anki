@@ -15,6 +15,7 @@
 #include <string>
 
 #include "AnkiStore.h"
+#include "AppVersion.h"
 
 int AnkiSyncClient::lastHttpCode = 0;
 
@@ -40,7 +41,7 @@ AnkiSyncClient::Error pullWolfSsl(const std::string& url, std::string& detail) {
   freeink::SecureHttpClient http;
   http.setTimeout(HTTP_TIMEOUT_MS);
   http.setInsecure();
-  http.setUserAgent("CrossInk-Anki/1.6.0");
+  http.setUserAgent(AppVersion::userAgent());
   http.setReuse(false);
   if (!http.begin(url)) {
     output.close();
@@ -112,7 +113,7 @@ AnkiSyncClient::Error pushWolfSsl(const std::string& url, const std::string& pay
   freeink::SecureHttpClient http;
   http.setTimeout(HTTP_TIMEOUT_MS);
   http.setInsecure();
-  http.setUserAgent("CrossInk-Anki/1.6.0");
+  http.setUserAgent(AppVersion::userAgent());
   http.setReuse(false);
   if (!http.begin(url)) {
     detail = "Invalid URL";
@@ -193,7 +194,7 @@ bool setCommonHeaders(const esp_http_client_handle_t client, const char* accept)
   const std::string authorization = "Bearer " + ANKI_STORE.getApiToken();
   return esp_http_client_set_header(client, "Authorization", authorization.c_str()) == ESP_OK &&
          esp_http_client_set_header(client, "Accept", accept) == ESP_OK &&
-         esp_http_client_set_header(client, "User-Agent", "CrossInk-Anki/1.6.0") == ESP_OK;
+         esp_http_client_set_header(client, "User-Agent", AppVersion::userAgent()) == ESP_OK;
 }
 
 void closeClient(const esp_http_client_handle_t client) {

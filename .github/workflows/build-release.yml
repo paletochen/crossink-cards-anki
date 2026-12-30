@@ -95,9 +95,9 @@ jobs:
           path: |
             .pio/build/default/crossink-cards-anki_firmware.bin
             .pio/build/default/crossink-cards-anki_v${{ steps.get_tag.outputs.version }}_firmware.bin
-            .pio/build/default/crossink-cards-anki_v${{ steps.get_tag.outputs.base_version }}_firmware.bin
             .pio/build/default/firmware.bin
             .pio/build/default/firmware-x3-x4.bin
+            .pio/build/default/firmware-x3-x4-v${{ steps.get_tag.outputs.version }}.bin
           if-no-files-found: warn
 
       - name: Create GitHub Release
@@ -108,7 +108,6 @@ jobs:
           files: |
             .pio/build/default/crossink-cards-anki_firmware.bin
             .pio/build/default/crossink-cards-anki_v${{ steps.get_tag.outputs.version }}_firmware.bin
-            .pio/build/default/crossink-cards-anki_v${{ steps.get_tag.outputs.base_version }}_firmware.bin
             .pio/build/default/firmware.bin
             .pio/build/default/firmware-x3-x4.bin
             .pio/build/default/firmware-x3-x4-v${{ steps.get_tag.outputs.version }}.bin

@@ -118,10 +118,14 @@ def _is_rc_artifact_build(env):
 
 
 def _get_release_version(env):
-    version = _get_project_option(env, 'custom_release_version') or os.environ.get('CROSSINK_RELEASE_VERSION')
+    version = (
+        _get_project_option(env, 'custom_release_version')
+        or os.environ.get('CROSSINK_RELEASE_VERSION')
+        or env.get('CROSSINK_BUILD_VERSION')
+    )
     if not version:
         return None
-    version = version.strip()
+    version = str(version).strip()
     if not version:
         return None
     if not version.startswith('v'):
@@ -143,10 +147,8 @@ def rename_firmware(source, target, env):
         base_version = env.GetProjectConfig().get('crossink', 'version').strip()
     except Exception:
         base_version = '2.1.0'
-    crossink_cards_dst = os.path.join(build_dir, f'crossink-cards-anki_firmware.bin')
+    crossink_cards_dst = os.path.join(build_dir, 'crossink-cards-anki_firmware.bin')
     _copy_artifact(src, crossink_cards_dst)
-    crossink_cards_ver_dst = os.path.join(build_dir, f'crossink-cards-anki_v{base_version}_firmware.bin')
-    _copy_artifact(src, crossink_cards_ver_dst)
 
     if _is_rc_artifact_build(env):
         rc_dst = os.path.join(build_dir, _get_rc_artifact_name(project_dir, env))
@@ -158,6 +160,13 @@ def rename_firmware(source, target, env):
         _copy_artifact(src, release_dst)
         crossink_cards_rel_dst = os.path.join(build_dir, f'crossink-cards-anki_{release_version}_firmware.bin')
         _copy_artifact(src, crossink_cards_rel_dst)
+        # Remove any stale bare base-version binary so manual flashing picks the timestamped file.
+        bare_ver_dst = os.path.join(build_dir, f'crossink-cards-anki_v{base_version}_firmware.bin')
+        if bare_ver_dst != crossink_cards_rel_dst and os.path.exists(bare_ver_dst):
+            os.remove(bare_ver_dst)
+    else:
+        crossink_cards_ver_dst = os.path.join(build_dir, f'crossink-cards-anki_v{base_version}_firmware.bin')
+        _copy_artifact(src, crossink_cards_ver_dst)
 
 
 try:

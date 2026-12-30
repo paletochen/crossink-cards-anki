@@ -12,10 +12,13 @@ Simulator environments set CROSSINK_VERSION directly in platformio.ini.
 """
 
 import configparser
+from datetime import datetime, timezone
 import os
 import re
 import subprocess
 import sys
+
+_BUILD_TIMESTAMP = datetime.now(timezone.utc).strftime('%Y%m%d.%H%M')
 
 
 def warn(msg):
@@ -136,8 +139,8 @@ def get_release_candidate_version(project_dir):
 def get_production_version(project_dir):
     release_version = os.environ.get('CROSSINK_RELEASE_VERSION')
     if release_version:
-        return sanitize_version_component(release_version.lstrip('v'))
-    return get_crossink_version(project_dir)
+        return sanitize_version_component(release_version.lstrip('vV'))
+    return f'{get_crossink_version(project_dir)}.{_BUILD_TIMESTAMP}'
 
 
 def get_hardware_version(project_dir, pioenv):
@@ -174,10 +177,10 @@ def inject_version(env):
     # Support exports exclude branch-bearing version labels and identify the actual SDK checkout.
     canonical_version = (
         get_production_version(project_dir)
-        if os.environ.get('CROSSINK_RELEASE_VERSION') and not os.environ.get('CROSSINK_RC_HASH')
+        if not os.environ.get('CROSSINK_RC_HASH')
         else get_crossink_version(project_dir)
     )
-    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", canonical_version):
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:\.[0-9]+){0,2}", canonical_version):
         canonical_version = "unknown"
     sdk_sha = run_git_value(os.path.join(project_dir, "freeink-sdk"), ["rev-parse", "HEAD"], "SDK SHA")
     if not re.fullmatch(r"[0-9a-f]{40}", sdk_sha):
@@ -197,6 +200,7 @@ def inject_version(env):
             print(f'CrossInk production build version: {version_string}')
         else:
             print(f'CrossInk build version: {version_string}')
+        env['CROSSINK_BUILD_VERSION'] = version_string
         scoped.append(('CROSSINK_VERSION', f'\\"{version_string}\\"'))
 
     elif pioenv == 'debug':
