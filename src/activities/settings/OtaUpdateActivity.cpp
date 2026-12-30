@@ -61,6 +61,7 @@ void OtaUpdateActivity::onWifiSelectionComplete(const bool success) {
   const auto res = updater.checkForUpdate();
   if (res != OtaUpdater::OK) {
     LOG_ERR("OTA", "Update check failed: %d (%s)", res, updater.getLastErrorDetail().c_str());
+    dumpLogsToSdCard();
     {
       RenderLock lock(*this);
       failureMessage = failureMessageFor(res);
@@ -112,6 +113,7 @@ void OtaUpdateActivity::onExit() {
   // here with wifi still active; silent-restart to free the LWIP/mbedTLS
   // fragmentation, same as the other wifi activities.
   if (WiFi.getMode() != WIFI_MODE_NULL) {
+    dumpLogsToSdCard();
     WiFi.disconnect(false);
     delay(30);
     silentRestart();
@@ -234,6 +236,7 @@ void OtaUpdateActivity::runUpdateInstall() {
 
   if (res != OtaUpdater::OK) {
     LOG_ERR("OTA", "Update install failed: %d (%s)", res, updater.getLastErrorDetail().c_str());
+    dumpLogsToSdCard();
     {
       RenderLock lock(*this);
       failureMessage = failureMessageFor(res);
